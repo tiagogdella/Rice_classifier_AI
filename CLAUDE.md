@@ -2,7 +2,7 @@
 
 ## Project
 
-**Rice Classifier AI** turns the 15-minute manual rice grading into a photo and a report.
+**Rice Classifier AI** turns the ~20-minute manual rice grading into a photo and a report.
 
 A 100 g sample of **parboiled polished rice** is spread on a matte background (color chosen by
 experiment, see ADR 005) and scanned on a flatbed scanner. The system:
@@ -113,6 +113,7 @@ src/rice_classifier/
 eval/             # ground-truth set + eval script
 tests/
 docs/specs/       # one spec per step
+docs/adr/         # architecture decision records
 web/              # Next.js frontend
 ```
 

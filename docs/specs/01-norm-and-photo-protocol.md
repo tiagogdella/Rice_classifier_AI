@@ -104,7 +104,7 @@ Above Type 5 in any column -> **Out of Type**. Annex V notes, each one alone -> 
 - **Barba branca** does not apply to parboiled rice: removed.
 
 ### Derived parameters
-- `CLASS_MIN_MM`: from the grader (expected longo fino -> 6.00 mm).
+- `CLASS_MIN_MM` = **6.00 mm** (grader confirmed class **longo fino**, 2026-12-04).
 - Broken threshold: `0.75 * CLASS_MIN_MM` (6.00 mm -> **4.50 mm**).
 - Quirera: a grain passes a 1.60 mm round hole when its cross-section fits, so we model it as
   **width < 1.60 mm** (thickness is not visible in a top view; we check this model against a
@@ -148,6 +148,16 @@ Note: the mill counts broken **without** quirera, while the law's Type 1 counts 
 manchado) on **matte black, matte blue and matte white**. Pick the background where every class
 is visibly separable. Record it in ADR 005.
 
+**First test (2026-12-04, phone photos, ~300 grains, black fabric vs white paper):**
+- Black: very high grain/background contrast; brown/orange stains clearly visible.
+  Problem: fabric texture and glitter add noise.
+- White: low contrast at grain edges; translucent parboiled grains look darker because the
+  white shows through them; paper lines and faint shadows.
+- Provisional choice: **smooth matte black** (ADR 005, status Proposed). The blackened-grain risk
+  is low because blackened grains are manual in v1.
+- Not final: phone + JPEG, touching grains, textured fabric. Confirm with one 600 dpi PNG scan
+  of spread grains on smooth matte black (cardstock or EVA foam), blue as a backup.
+
 **Polarizing film experiment (optional, later):** a polarizing sheet under and over the grains
 on the scanner; check if non-gelatinized grains look opaque like on the grader's equipment.
 
@@ -173,7 +183,7 @@ Checked on a scale in a later step.
 - `002-area-as-weight.md`: area as a proxy for weight, checked on a scale
 - `003-when-in-doubt-drop-one-type.md`: in doubt, drop one Type; the grader reviews
 - `004-law-and-mill-policy-as-data.md`: legal table and mill spec are separate config
-- `005-scan-background.md`: written **after** the background experiment
+- `005-scan-background.md`: smooth matte black, status **Proposed** until confirmed on a scan
 
 ## Out of scope
 - Any code, dependencies, Docker, DB, API.
@@ -185,19 +195,21 @@ Checked on a scale in a later step.
 - [x] Branch `step/01-norm-and-photo-protocol`
 - [x] Official Annex V table in this spec
 - [x] Picado vs rajado definitions from the grader; barba branca removed
-- [ ] Decide public repo name
-- [ ] Update CLAUDE.md: parboiled polished, class minimum length, two rule sets, sources
-- [ ] README: what it does / does NOT do, defects, legal table, mill spec, protocol, baseline time
-- [ ] ADRs 001-004
+- [x] Repo name: `Rice_classifier_AI` (GitHub: tiagogdella/Rice_classifier_AI)
+- [x] Update CLAUDE.md: parboiled polished, class minimum length, two rule sets, sources
+- [x] README: what it does / does NOT do, defects, legal table, mill spec, protocol, baseline time
+- [x] ADRs 001-004, plus ADR 005 as Proposed
 
 **Real world (you)**
-- [ ] Ask the grader: class + `CLASS_MIN_MM`
+- [x] Ask the grader: class -> longo fino, `CLASS_MIN_MM` = 6.00 mm
+- [x] Time the grader on one sample -> **about 20 minutes**
+- [x] First background test (phone photos, black vs white) -> provisional black
+- [x] Tell the tech lead: rice is parboiled, v1 scope above
+- [ ] Confirm the mill has a flatbed scanner
+- [ ] Confirm the background with one 600 dpi PNG scan on smooth matte black (blue as backup)
 - [ ] Ask the grader: does the mill have a polarizer? How is non-gelatinized checked today?
 - [ ] Ask the mill: is there a mill limit for quirera?
-- [ ] Time the grader on one sample -> "before" number
-- [ ] Background experiment with ~30 grains (black / blue / white)
 - [ ] Ask the mill for authorization to photograph samples
-- [ ] Tell the tech lead: rice is parboiled, v1 scope above
 
 **Privacy:** producer name, lot and invoice number never enter the repo.
 
@@ -208,6 +220,7 @@ Checked on a scale in a later step.
 ## Done when
 README has the official table, the mill spec, the protocol and the timed baseline;
 ADRs 001-004 committed; background experiment done or scheduled.
+Status 2026-12-04: all met; ADR 005 stays Proposed until the scan confirms it.
 
 ## Concepts to learn
 - **Requirements discovery:** reading the norm removed a planned feature (non-gelatinized)
