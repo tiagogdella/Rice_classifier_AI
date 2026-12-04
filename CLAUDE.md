@@ -103,19 +103,24 @@ Principles:
 - **Thin layers around the core:** API (FastAPI) -> service -> classifier / repository (DB).
 - **Conservative by design:** every uncertainty margin pushes the Type down.
 
-Planned layout (it will grow step by step, so don't create empty folders early):
+Layout (follows the tech lead's guide, with English names; it grows step by step, so don't
+create empty folders early). See spec 02 for the guide-name -> our-name mapping.
 
 ```
-src/rice_classifier/
-  classifier/     # segmentation, measurement, color, weight, grading
-  api/            # FastAPI app and routes
-  db/             # psycopg access, SQL migrations
-eval/             # ground-truth set + eval script
-tests/
-docs/specs/       # one spec per step
-docs/adr/         # architecture decision records
-web/              # Next.js frontend
+api/                # the Python project (uv); run uv commands from here
+  pyproject.toml    # deps, pytest and ruff config (no build system: a simple app, not a package)
+  uv.lock           # exact versions; commit it
+  generate.py       # synthetic grain images for tests        (later step)
+  classify.py       # the pure core: image -> Type            (later step)
+  app.py            # FastAPI app, only HTTP                  (later step)
+  eval/             # eval script; eval/photos/ is never committed
+  tests/
+docs/specs/         # one spec per step
+docs/adr/           # architecture decision records
+web/                # Next.js frontend (later step)
 ```
+When `classify.py` grows, split it into a package (segmentation, measurement, color, weight,
+grading) instead of creating that structure early.
 
 ## Domain glossary (PT-BR -> EN)
 

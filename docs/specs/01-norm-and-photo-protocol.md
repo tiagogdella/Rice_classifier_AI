@@ -205,7 +205,7 @@ Checked on a scale in a later step.
 - [x] Time the grader on one sample -> **about 20 minutes**
 - [x] First background test (phone photos, black vs white) -> provisional black
 - [x] Tell the tech lead: rice is parboiled, v1 scope above
-- [ ] Confirm the mill has a flatbed scanner
+- [x] Flatbed scanner: bought (2026-12-04), waiting for delivery
 - [ ] Confirm the background with one 600 dpi PNG scan on smooth matte black (blue as backup)
 - [ ] Ask the grader: does the mill have a polarizer? How is non-gelatinized checked today?
 - [ ] Ask the mill: is there a mill limit for quirera?

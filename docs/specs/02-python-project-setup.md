@@ -69,16 +69,21 @@ Rice_classifier_AI/
 - The `src/` package layout (revisit when `classify.py` grows).
 
 ## Tasks
-1. [ ] Branch `step/02-python-project-setup`
-2. [ ] Install uv; check `uv --version`
-3. [ ] `uv init --python 3.12` in `api/`; remove the generated `main.py` and `README.md`
-4. [ ] Add dependencies (pinned versions from the guide)
-5. [ ] Add dev dependencies: pytest, httpx, ruff
-6. [ ] `pyproject.toml`: `[tool.pytest.ini_options]` and `[tool.ruff]`
-7. [ ] `.gitignore` at the repo root
-8. [ ] `api/eval/.gitkeep` and `api/tests/test_smoke.py`
+1. [x] Branch `step/02-python-project-setup`
+2. [x] Install uv; check `uv --version` (0.13.12)
+3. [x] `uv init --python 3.12` in `api/`; clean up what it generated (see note)
+4. [x] Add dependencies (pinned versions from the guide)
+5. [x] Add dev dependencies: pytest, httpx, ruff (0.17.6)
+6. [x] `pyproject.toml`: `[tool.pytest.ini_options]` and `[tool.ruff]`
+7. [x] `.gitignore` at the repo root
+8. [x] `api/eval/.gitkeep` and `api/tests/test_smoke.py`
 9. [ ] Checks pass (below), then commit
-10. [ ] Update CLAUDE.md layout to match this step
+10. [x] Update CLAUDE.md layout to match this step
+
+**Note (uv 0.13):** `uv init` no longer creates `main.py`; it creates an installable package
+`src/api/` with a `[build-system]`, a `readme` entry and the git author's e-mail. We removed
+`src/`, and rewrote `pyproject.toml` with no build system (a simple app), no readme and no
+e-mail (public repo). Lesson: tools change defaults between versions; read what they generate.
 
 ## How we test it
 - `uv run python -c "import cv2, numpy, scipy, fastapi; print(cv2.__version__)"` prints `5.1.0`.
