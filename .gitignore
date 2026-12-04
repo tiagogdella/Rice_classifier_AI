@@ -1,0 +1,12 @@
+# Python environment and caches (rebuilt anytime with "uv sync")
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Secrets
+.env
+
+# Real scans for the eval: large files and private samples, never in git
+api/eval/photos/
