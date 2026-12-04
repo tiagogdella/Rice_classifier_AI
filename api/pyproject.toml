@@ -1,0 +1,36 @@
+[project]
+name = "rice-classifier"
+version = "0.1.0"
+description = "Grades parboiled polished rice from flatbed scans (IN MAPA 6/2009)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.165.0",
+    "numpy==2.5.5",
+    "opencv-python-headless==5.1.0.95",
+    "psycopg[binary]==3.3.9",
+    "python-multipart==0.0.34",
+    "scipy==1.18.1",
+    "uvicorn==0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx==0.28.1",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+
+[tool.pytest.ini_options]
+# Without this, pytest can't import modules at the api/ root:
+# ModuleNotFoundError when tests do "import classify".
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors and bugs, I: import order, UP: modern Python syntax, B: common bug patterns
+select = ["E", "F", "I", "UP", "B"]
