@@ -4,15 +4,16 @@
 
 **Rice Classifier AI** turns the 15-minute manual rice grading into a photo and a report.
 
-A 100 g rice sample is spread over a black background and scanned on a flatbed scanner.
-The system:
+A 100 g sample of **parboiled polished rice** is spread on a matte background (color chosen by
+experiment, see ADR 005) and scanned on a flatbed scanner. The system:
 
 1. **Segments** each grain with OpenCV.
-2. **Measures length** and classifies each grain as whole, broken or "quirera" (small fragment)
-   using the 3/4 rule from **IN MAPA 6/2009** (the Brazilian rice grading standard).
-3. **Reads color** to detect defects: chalky (gessado), stained (manchado) and pecked (picado).
+2. **Measures size** and labels each grain whole, broken or quirera, using the 3/4 rule from
+   **IN MAPA 6/2009** (3/4 of the class **minimum** length) and the 1.60 mm sieve.
+3. **Reads color** to label defects: red-streaked (rajado) and pecked/stained (picado/manchado).
 4. **Converts area to weight** (the norm uses weight percentages, and the photo gives pixels).
-5. **Returns the Type (Tipo)** using the norm's table.
+5. **Returns the Type (Tipo)** using Annex V (parboiled polished), plus a mill spec check.
+   Defects the system does not measure are entered by the grader.
 
 **Safety rule:** when in doubt, the report goes **down** one Type, never up.
 A human grader always reviews the result.
@@ -27,14 +28,17 @@ A report that gives a better Type than the truth is a **dangerous report** and b
   - Explain every step in simple words, with a focus on **system design and architecture**:
     why it is built this way, what the alternatives were, and what the trade-offs are.
   - Use small analogies and ASCII diagrams when they help.
-- **The user types everything.** By default, Claude does NOT edit files or run commands.
-  Claude sends the code and commands in the chat, and the user pastes them.
+- **The user types the code.** Claude does NOT edit code or config files, and does NOT run
+  commands that change anything. Claude sends the code and commands in the chat, and the user
+  pastes them.
+  - **Exception: documentation.** Claude may edit docs directly (`CLAUDE.md`, `README.md`,
+    `docs/**`: specs and ADRs), then explains what changed and sends the commit command.
   - Send complete files, or very clear "replace X with Y" instructions, with the file path on top.
   - Send terminal commands one block at a time and say what each one does.
   - Claude may read files and inspect the repo to check the user's work.
 - **Daily flow:**
   1. The user sends the tech lead's step for the day.
-  2. Claude writes a **spec** in `docs/specs/NN-short-name.md` (sent in chat for the user to create).
+  2. Claude writes a **spec** in `docs/specs/NN-short-name.md`.
   3. The user reviews the spec and approves or asks for changes.
   4. Only then do we implement, in small pieces, each explained.
   5. Tests pass, then we commit.
@@ -91,6 +95,11 @@ Principles:
   the rules can later be replaced by the v2 model without touching the API.
 - **The norm is data, not if-statements.** Tolerance tables from IN MAPA 6/2009 live in one
   versioned config or module, and each table has its own tests.
+- **Two rule sets:** the legal table (Annex V -> Type) and the mill spec (PASS/FAIL per defect)
+  are separate data. The pipeline only measures; the tables judge.
+- **Measured vs manual:** each percentage carries its source. A missing column gives
+  INCOMPLETE, never an assumed 0%.
+- **Size first, then defect:** each grain gets a size label and a defect label, independently.
 - **Thin layers around the core:** API (FastAPI) -> service -> classifier / repository (DB).
 - **Conservative by design:** every uncertainty margin pushes the Type down.
 
@@ -112,11 +121,13 @@ web/              # Next.js frontend
 - **Tipo** -> Type (grade 1 to 5, or "Fora de Tipo" = out of type)
 - **Laudo** -> report (the grading result)
 - **Classificador** -> grader (the human expert)
-- **Inteiro** -> whole grain (length >= 3/4 of the average whole grain length)
-- **Quebrado** -> broken grain (length < 3/4)
-- **Quirera** -> small fragments (in the norm, defined by sieve size; we will define the
-  pixel or mm threshold in a spec and check it against the norm)
-- **Gessado** -> chalky · **Manchado** -> stained/spotted · **Picado** -> pecked (insect damage)
+- **Inteiro** -> whole grain (length >= 3/4 of the class minimum length; longo fino = 6.00 mm)
+- **Quebrado** -> broken grain (length < 3/4 of the class minimum, retained on the 1.60 mm sieve)
+- **Quirera** -> small fragment (passes the 1.60 mm round-hole sieve)
+- **Rajado** -> red-streaked (red line along the grain) · **Picado** -> pecked (weevil, black point)
+- **Manchado** -> stained (parboiled: dark yellow/brown at base/germ)
+- **Ardido** -> fermented · **Danificado** -> damaged · **Não gelatinizado** -> non-gelatinized
+- **Parboilizado** -> parboiled · **Marinheiro** -> hulled grain left in milled rice
 - **Gabarito** -> ground truth / answer key (used by the eval)
 
 Before hard-coding any threshold from the norm, quote the exact rule in the spec so
