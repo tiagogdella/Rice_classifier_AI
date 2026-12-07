@@ -10,3 +10,6 @@ __pycache__/
 
 # Real scans for the eval: large files and private samples, never in git
 api/eval/photos/
+
+# Synthetic samples: rebuilt from code + seed by generate.py, never in git
+api/eval/synthetic/
