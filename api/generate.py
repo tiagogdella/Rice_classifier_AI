@@ -6,8 +6,12 @@ Usage (from api/):
 Each sample k is built from seed + k, so the same command always writes the same files.
 """
 
+import argparse
+import json
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -172,3 +176,174 @@ def draw_grain(
         roi[sel] = (roi[sel] * 0.55 + STAIN_BGR * 0.45).astype(np.uint8)
 
     return len(xs)
+
+
+# --- Placement -------------------------------------------------------------------------------
+CLEARANCE_PX = round(0.3 * PX_PER_MM)  # gap between grains in a well-spread sample
+MAX_TRIES = 200
+
+
+@dataclass(frozen=True)
+class Placed:
+    """A grain with its position: center (cx, cy) in pixels and angle in degrees."""
+
+    grain: GrainSpec
+    cx: int
+    cy: int
+    angle_deg: float
+    touches_previous: bool
+
+
+def fits(
+    labels: np.ndarray, grain: GrainSpec, cx: int, cy: int, angle: float, allowed: int
+) -> bool:
+    """True if the grain (plus clearance) lies inside the image and only meets label `allowed`.
+
+    `labels` holds 0 for background and id + 1 for each placed grain.
+    allowed = 0 means "touch nothing"; allowed = k means "may touch grain k - 1 only".
+    """
+    h, w = labels.shape
+    a, b = grain.half_length_px, grain.half_width_px
+    r = a + CLEARANCE_PX + 2
+    if cx - r < 0 or cy - r < 0 or cx + r >= w or cy + r >= h:
+        return False
+    window = labels[cy - r : cy + r + 1, cx - r : cx + r + 1]
+    body = ellipse_mask(window.shape, r, r, a, b, angle) > 0
+    if np.any(window[body] != 0):  # never overlap anything
+        return False
+    halo = ellipse_mask(window.shape, r, r, a + CLEARANCE_PX, b + CLEARANCE_PX, angle) > 0
+    return bool(np.all(np.isin(window[halo], [0, allowed])))
+
+
+def mark(labels: np.ndarray, p: Placed, label: int) -> None:
+    """Record the grain's pixels in the label map, so later grains can avoid it."""
+    a, b = p.grain.half_length_px, p.grain.half_width_px
+    cv2.ellipse(labels, (p.cx, p.cy), (a, b), p.angle_deg, 0, 360, label, -1)
+
+
+def place_touching(
+    labels: np.ndarray, grain: GrainSpec, prev: Placed, prev_label: int, rng: np.random.Generator
+) -> Placed | None:
+    """Put the grain side by side with the previous one, sides touching (1 px apart)."""
+    t = math.radians(prev.angle_deg)
+    for side in rng.permutation([-1, 1]):
+        gap = prev.grain.half_width_px + grain.half_width_px + 1
+        slide = rng.uniform(-0.3, 0.3) * prev.grain.half_length_px
+        cx = round(prev.cx - math.sin(t) * gap * side + math.cos(t) * slide)
+        cy = round(prev.cy + math.cos(t) * gap * side + math.sin(t) * slide)
+        if fits(labels, grain, cx, cy, prev.angle_deg, allowed=prev_label):
+            return Placed(grain, cx, cy, prev.angle_deg, touches_previous=True)
+    return None
+
+
+def place_free(labels: np.ndarray, grain: GrainSpec, rng: np.random.Generator) -> Placed | None:
+    """Try random positions and angles until the grain fits with clearance (or give up)."""
+    h, w = labels.shape
+    for _ in range(MAX_TRIES):
+        cx, cy = int(rng.integers(0, w)), int(rng.integers(0, h))
+        angle = float(rng.integers(0, 180))
+        if fits(labels, grain, cx, cy, angle, allowed=0):
+            return Placed(grain, cx, cy, angle, touches_previous=False)
+    return None
+
+
+# --- Sample and ground truth -----------------------------------------------------------------
+WIDTH_PX, HEIGHT_PX = 2800, 2000  # 140 x 100 mm at 20 px/mm
+N_GRAINS = 260
+
+
+def build_truth(placed: list[Placed], areas: list[int]) -> tuple[list[dict], dict[str, float]]:
+    """The answer key: one record per grain, plus the sample's weight percentages."""
+    grains = [
+        {
+            "id": i,
+            "cx": p.cx,
+            "cy": p.cy,
+            "angle_deg": p.angle_deg,
+            "length_mm": round(p.grain.length_mm, 2),
+            "width_mm": round(p.grain.width_mm, 2),
+            "area_px": area,
+            "size": p.grain.size,
+            "defect": p.grain.defect,
+            "touches_previous": p.touches_previous,
+        }
+        for i, (p, area) in enumerate(zip(placed, areas, strict=True))
+    ]
+    total = sum(areas)
+
+    # Weight % from area (ADR 002), with 2 decimals (art. 36 § 6 IV).
+    def pct(keep: Callable[[dict], bool]) -> float:
+        return round(100 * sum(g["area_px"] for g in grains if keep(g)) / total, 2)
+
+    percent = {
+        "broken": pct(lambda g: g["size"] == "broken"),
+        "quirera": pct(lambda g: g["size"] == "quirera"),
+        "broken_plus_quirera": pct(lambda g: g["size"] in ("broken", "quirera")),
+        "rajado": pct(lambda g: g["defect"] == "rajado"),
+        "picado_manchado": pct(lambda g: g["defect"] in ("picado", "manchado")),
+    }
+    return grains, percent
+
+
+def build_sample(
+    seed: int,
+    touch_prob: float,
+    width_px: int = WIDTH_PX,
+    height_px: int = HEIGHT_PX,
+    n_grains: int = N_GRAINS,
+) -> tuple[np.ndarray, dict]:
+    """Build one image and its ground truth. Pure: same arguments, same result."""
+    rng = np.random.default_rng(seed)
+    rates = sample_rates(rng)
+    img = np.zeros((height_px, width_px, 3), np.uint8)  # black background (ADR 005)
+    labels = np.zeros((height_px, width_px), np.int32)
+    placed: list[Placed] = []
+    areas: list[int] = []
+
+    for _ in range(n_grains):
+        grain = make_grain(rng, rates)
+        p = None
+        if placed and rng.random() < touch_prob:
+            p = place_touching(labels, grain, placed[-1], len(placed), rng)
+        if p is None:
+            p = place_free(labels, grain, rng)
+        if p is None:  # image is full
+            break
+        mark(labels, p, len(placed) + 1)
+        areas.append(draw_grain(img, p.grain, p.cx, p.cy, p.angle_deg, rng))
+        placed.append(p)
+
+    grains, percent = build_truth(placed, areas)
+    truth = {
+        "schema_version": 1,
+        "seed": seed,
+        "px_per_mm": PX_PER_MM,
+        "class_min_mm": CLASS_MIN_MM,
+        "touch_prob": touch_prob,
+        "grains": grains,
+        "percent_by_weight": percent,
+    }
+    return img, truth
+
+
+# --- Command line: the only part that touches the disk ---------------------------------------
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("out_dir", type=Path, help="folder for the PNG + JSON files")
+    parser.add_argument("count", type=int, help="number of samples")
+    parser.add_argument("touch_prob", type=float, help="chance a grain touches the previous one")
+    parser.add_argument("--seed", type=int, default=0, help="sample k uses seed + k")
+    args = parser.parse_args()
+
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    for k in range(args.count):
+        img, truth = build_sample(args.seed + k, args.touch_prob)
+        name = f"sample-{k:03d}"
+        truth["image"] = f"{name}.png"
+        cv2.imwrite(str(args.out_dir / f"{name}.png"), img)
+        (args.out_dir / f"{name}.json").write_text(json.dumps(truth, indent=2) + "\n")
+        print(f"{name}: {len(truth['grains'])} grains, {truth['percent_by_weight']}")
+
+
+if __name__ == "__main__":
+    main()
