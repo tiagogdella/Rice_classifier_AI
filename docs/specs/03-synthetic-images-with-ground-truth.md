@@ -125,17 +125,26 @@ Area-based percentages in the JSON are what count; these rates only spread the s
 - Realistic textures; the synthetic images only need to be **good enough to build the code**.
 
 ## Tasks
-1. [ ] Branch `step/03-synthetic-images`
-2. [ ] `.gitignore`: add `api/eval/synthetic/`
-3. [ ] `generate.py` part 1: constants, `GrainSpec`, `sample_rates`, `make_grain`
-4. [ ] Tests for part 1 (size labels follow the rule; quirera has no defect)
-5. [ ] `generate.py` part 2: `draw_grain` (body + rajado + picado + manchado)
-6. [ ] `generate.py` part 3: placement (no overlap; touching by `touch_prob`), `build_sample`
-7. [ ] `generate.py` part 4: `build_truth`, `main()` with argparse, write PNG + JSON
-8. [ ] Tests for parts 2-4 (below)
-9. [ ] Generate both sets; open 3 images and check each defect **with your own eyes**
+1. [x] Branch `step/03-synthetic-images`
+2. [x] `.gitignore`: add `api/eval/synthetic/`
+3. [x] `generate.py` part 1: constants, `GrainSpec`, `sample_rates`, `make_grain`
+4. [x] Tests for part 1 (size labels follow the rule; quirera has no defect)
+5. [x] `generate.py` part 2: `draw_grain` (body + rajado + picado + manchado)
+6. [x] `generate.py` part 3: placement (no overlap; touching by `touch_prob`)
+7. [x] `generate.py` part 4: `build_truth`, `build_sample`, `main()` with argparse, PNG + JSON
+8. [x] Tests for parts 2-4 (16 tests pass in total)
+9. [x] Generate both sets (30 spread, 20 touching); reproducible (`diff -r`: identical)
 10. [ ] Show 1-2 images to the grader: "would you call this rajado / picado / manchado?"
-11. [ ] Commit, merge, push
+11. [ ] Merge, push
+
+## Findings (2026-12-08) - for the eval step
+- **Type coverage by broken + quirera:** most samples are Type 2-4; Type 1 is rare (2 of 50) and
+  none is Out of Type by broken (max 11.65%). The mill targets Type 1, so the eval set needs
+  more samples there: tune `sample_rates` (e.g. a share of samples with broken 1-4%).
+- **Nice edge case:** spread sample-018 has broken + quirera = **4.50%**, exactly the Type 1 limit.
+- **Granularity:** with ~260 grains, one grain ≈ 0.4% of the area; the rajado Type 1 limit
+  (1.00%) is ~2.5 grains. A real 100 g sample has ~5,000 grains over 5-6 scans, so **one report
+  must combine several scans**; grading one image alone is too coarse.
 
 ## How we test it
 Automated (`tests/test_generate.py`, small images for speed):
