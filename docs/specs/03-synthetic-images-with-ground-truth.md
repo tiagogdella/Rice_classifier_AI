@@ -45,8 +45,8 @@ Pure functions; only `main()` touches the disk.
 | Kind | Drawing |
 |---|---|
 | Body (all grains) | **amber, translucent** ellipse, lighter in the middle and darker at the edge; the shading **rotates with the grain** (u along the length, v across) |
-| Rajado | thin **red line along the long axis**, plus a slight red tint on the grain (grader, 2026-12-04) |
-| Picado | **1 small black point** (radius ~0.2-0.3 mm), sometimes 2 (grader: weevil bite) |
+| Rajado | **subtle** red streak along the long axis, blended into the grain (alpha 0.25-0.5 per grain, soft edges), plus a faint red tint (grader, 2026-12-04; "a very subtle red", 2026-12-08). Calibrate `RAJADO_STRENGTH` on real scans |
+| Picado | **1 small black point** (diameter ~0.2-0.3 mm), sometimes 2 (grader: weevil bite) |
 | Manchado | **dark yellow-brown area at one end** of the grain (norm: "na base ou região do germe") |
 | ~~Gessado~~ | **removed**: chalky is not a parboiled defect (Annex V has no column for it) |
 
