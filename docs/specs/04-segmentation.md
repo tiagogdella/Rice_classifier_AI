@@ -89,11 +89,26 @@ test filter `-k contagem` → `-k count`.
 
 ## Tasks
 
-1. [ ] Branch `step/04-segmentation`.
-2. [ ] `classify.py`: `foreground_mask` + `find_seeds` + `segment`.
-3. [ ] `tests/test_segment.py`: synthetic shape tests + the count test against the ground truth.
-4. [ ] `draw_debug` + CLI; open a debug picture and look at it.
-5. [ ] `ruff check`, `ruff format`, all tests pass; commit; merge into `main`.
+1. [x] Branch `step/04-segmentation`.
+2. [x] `classify.py`: `foreground_mask` + `find_seeds` + `segment`.
+3. [x] `tests/test_segment.py`: synthetic shape tests + the count test against the ground truth.
+4. [x] `draw_debug` + CLI; open a debug picture and look at it.
+5. [x] `ruff check`, `ruff format`, all tests pass (39); commit. Merge into `main`: open.
+
+## Results (2026-12-09)
+
+- All 39 tests pass (16 generator + 2 smoke + 21 segmentation). `-k count` runs the ground-truth count.
+- `debug-028.png`: 259 grains found, 260 in the truth. Checked by eye: the quirera next to a
+  grain has its own contour, and the miss is a side-by-side pair.
+- **Side-by-side pairs, explained.** In the photo, a 1-px black line separates the two grains.
+  The 5x5 blur before Otsu erases it, so the mask is one fat blob with no neck. The watershed
+  then keeps one label (a merge) or cuts across the wrong way. Both errors push the Type
+  **down** (two short pieces look broken; a merged blob is too wide and step 05 flags it), so
+  they are not dangerous reports. How we handle it: the ±5 tolerance here, the width flag in
+  step 05, the API refusing the photo in step 07, and spreading the grains in the lab.
+- **Option to test with a real scan:** less blur would keep the thin black line and split
+  these pairs, but it lets in more noise. Decide with a real 600 dpi scan, not with synthetic
+  images.
 
 ## How we test it
 
