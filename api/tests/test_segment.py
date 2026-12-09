@@ -4,7 +4,8 @@ import cv2
 import numpy as np
 import pytest
 
-from classify import foreground_mask, segment
+from classify import draw_debug, foreground_mask, segment
+from generate import build_sample
 
 AMBER = (150, 200, 225)  # parboiled grain color (BGR), as in generate.py
 
@@ -67,3 +68,47 @@ def test_grains_touching_end_to_end_are_split() -> None:
     cv2.ellipse(img, (175, 150), (70, 19), 0, 0, 360, AMBER, -1)
     cv2.ellipse(img, (175 + 138, 150), (70, 19), 0, 0, 360, AMBER, -1)  # tips overlap 2 px
     assert segment(img).max() == 2
+
+
+# --- Part 3: against the step 03 ground truth ------------------------------------------------
+Segmented = tuple[np.ndarray, dict, np.ndarray]  # image, ground truth, labels
+
+
+@pytest.fixture(scope="module")
+def spread_sample() -> Segmented:
+    """One full-size spread sample (touch probability 0.01), segmented once for all tests."""
+    img, truth = build_sample(seed=4, touch_prob=0.01)
+    return img, truth, segment(img, truth["px_per_mm"])
+
+
+def test_grain_count_matches_ground_truth(spread_sample: Segmented) -> None:
+    _, truth, labels = spread_sample
+    assert abs(int(labels.max()) - len(truth["grains"])) <= 5  # the tech lead's "done" rule
+
+
+def test_no_grain_is_cut_in_two(spread_sample: Segmented) -> None:
+    # Touching grains can merge (fewer labels), but nothing should create extra labels:
+    # more labels than grains means a grain was cut in pieces.
+    _, truth, labels = spread_sample
+    assert labels.max() <= len(truth["grains"])
+
+
+def test_grains_keep_their_area(spread_sample: Segmented) -> None:
+    # Step 05 turns area into weight, so a grain must not lose pixels to the background.
+    _, truth, labels = spread_sample
+    areas_px = np.bincount(labels.ravel())
+    errors = [
+        areas_px[labels[g["cy"], g["cx"]]] / g["area_px"] - 1
+        for g in truth["grains"]
+        if not g["touches_previous"] and labels[g["cy"], g["cx"]] > 0
+    ]
+    assert len(errors) > 200
+    assert np.percentile(np.abs(errors), 95) < 0.05  # 95% of grains within 5%
+
+
+def test_debug_picture_has_same_size_and_green_contours() -> None:
+    img = blank()
+    cv2.ellipse(img, (200, 150), (60, 18), 30, 0, 360, AMBER, -1)
+    out = draw_debug(img, segment(img))
+    assert out.shape == img.shape
+    assert (out == (0, 255, 0)).all(axis=2).sum() > 100

@@ -1,5 +1,8 @@
 """The pure core: scanner image -> grains -> Type. This step: segmentation (spec 04)."""
 
+import argparse
+from pathlib import Path
+
 import cv2
 import numpy as np
 from scipy import ndimage
@@ -56,3 +59,39 @@ def segment(img: np.ndarray, px_per_mm: float = PX_PER_MM) -> np.ndarray:
     gap = (mask > 0) & (labels == 0)
     labels[gap] = ndimage.grey_dilation(labels, size=(3, 3))[gap]
     return labels
+
+
+def draw_debug(img: np.ndarray, labels: np.ndarray) -> np.ndarray:
+    """Copy of the image with each grain's contour in green and the count on top."""
+    out = img.copy()
+    for i, box in enumerate(ndimage.find_objects(labels), start=1):
+        if box is None:
+            continue
+        grain = (labels[box] == i).astype(np.uint8)
+        offset = (box[1].start, box[0].start)  # (x, y) of the box in the full image
+        contours, _ = cv2.findContours(
+            grain, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE, offset=offset
+        )
+        cv2.drawContours(out, contours, -1, (0, 255, 0), 1)
+    text = f"{labels.max()} grains"
+    cv2.putText(out, text, (20, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.5, (0, 255, 0), 3)
+    return out
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Segment one image and save a debug picture.")
+    parser.add_argument("image", type=Path, help="scanner or synthetic image")
+    parser.add_argument("debug", type=Path, help="where to save the picture with contours")
+    parser.add_argument("--px-per-mm", type=float, default=PX_PER_MM)
+    args = parser.parse_args()
+
+    img = cv2.imread(str(args.image))
+    if img is None:
+        raise SystemExit(f"cannot read {args.image}")
+    labels = segment(img, args.px_per_mm)
+    cv2.imwrite(str(args.debug), draw_debug(img, labels))
+    print(f"{labels.max()} grains -> {args.debug}")
+
+
+if __name__ == "__main__":
+    main()
