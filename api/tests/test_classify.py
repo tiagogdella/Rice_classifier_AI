@@ -4,8 +4,9 @@ import cv2
 import numpy as np
 import pytest
 
-from classify import Grain, classify, mark_clumps, measure, segment
+from classify import Grain, classify, draw_debug, mark_clumps, measure, report, segment
 from generate import build_sample
+from norm import INCOMPLETE, MANUAL
 
 AMBER = (150, 200, 225)
 PX_PER_MM = 20.0
@@ -103,3 +104,74 @@ def test_defects_match_ground_truth_on_spread_sample() -> None:
         if (label := int(labels[g["cy"], g["cx"]])) in by_label
     )
     assert right / len(clean) >= 0.98
+
+
+# --- Part 3: report --------------------------------------------------------------------------
+NO_MANUAL_DEFECTS = dict.fromkeys(MANUAL, 0.0)  # what the grader types for a clean sample
+
+
+def grain(size: str = "whole", defect: str = "none", area_px: int = 100) -> Grain:
+    return Grain(0, 6.5, 1.9, area_px, size, 200, 0, 0, 0, defect=defect)
+
+
+def test_percentages_are_by_area() -> None:
+    grains = [grain() for _ in range(98)] + [grain("broken", area_px=50) for _ in range(2)]
+    result = report(grains, NO_MANUAL_DEFECTS)
+    assert result.measured["broken_plus_quirera"] == pytest.approx(100 * 100 / 9900)
+
+
+def test_columns_follow_size_and_defect_independently() -> None:
+    grains = [grain() for _ in range(96)] + [
+        grain("broken", "picado_manchado"),  # counts in both columns
+        grain("quirera"),
+        grain("whole", "rajado"),
+        grain("broken"),
+    ]
+    measured = report(grains, NO_MANUAL_DEFECTS).measured
+    assert measured == pytest.approx(
+        {"broken_plus_quirera": 3.0, "quirera": 1.0, "rajado": 1.0, "picado_manchado": 1.0}
+    )
+
+
+def test_clumps_are_left_out_and_too_many_ask_for_a_rescan() -> None:
+    clump = grain("broken", area_px=1000)
+    clump.clump = True
+    result = report([grain() for _ in range(90)] + [clump], NO_MANUAL_DEFECTS)
+    assert result.measured["broken_plus_quirera"] == 0.0  # the clump's "broken" is not counted
+    assert result.clump_pct == pytest.approx(10.0)
+    assert result.rescan
+
+
+def test_without_the_graders_columns_the_report_is_incomplete() -> None:
+    assert report([grain() for _ in range(10)], manual={}).grade.type == INCOMPLETE
+
+
+def test_no_grains_is_incomplete() -> None:
+    assert report([], NO_MANUAL_DEFECTS).grade.type == INCOMPLETE
+
+
+def test_clean_sample_is_type_1() -> None:
+    assert report([grain() for _ in range(100)], NO_MANUAL_DEFECTS).grade.type == "1"
+
+
+def test_report_is_close_to_ground_truth_on_spread_sample() -> None:
+    # Tolerances from 30 spread samples (spec 05 results); step 06 measures them properly.
+    img, truth = build_sample(seed=4, touch_prob=0.01)
+    measured = report(classify(img, truth["px_per_mm"]), NO_MANUAL_DEFECTS).measured
+    expected = truth["percent_by_weight"]
+    tolerance_pp = {
+        "broken_plus_quirera": 2.5,
+        "quirera": 0.5,
+        "rajado": 0.6,
+        "picado_manchado": 1.0,
+    }
+    for column, tol in tolerance_pp.items():
+        assert measured[column] == pytest.approx(expected[column], abs=tol), column
+
+
+def test_debug_picture_shows_rajado_in_red() -> None:
+    img = one_grain(6.5, 1.9)
+    cv2.line(img, (160, 151), (240, 151), (140, 170, 215), 2)
+    labels = segment(img, PX_PER_MM)
+    out = draw_debug(img, labels, classify(img, PX_PER_MM))
+    assert (out == (0, 0, 255)).all(axis=2).sum() > 100

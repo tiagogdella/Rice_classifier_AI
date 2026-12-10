@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 from scipy import ndimage
 
-from norm import size_label
+from norm import Grade, grade, size_label
 
 PX_PER_MM = 20.0  # synthetic samples; a 600 dpi scan is 600 / 25.4 = 23.6 px/mm
 PEAK_FRACTION = 0.7  # a seed is any point above 70% of the highest distance near it
@@ -26,6 +26,7 @@ BLACK_MIN_SHARE = 0.002  # picado: black point on more than 0.2% of the core
 RED_ABOVE = 15  # red pixel: (R - G) more than 15 above the sample's median grain pixel
 RAJADO_MIN_SHARE = 0.05  # rajado: red streak on more than 5% of the core
 CLUMP_WIDTH_RATIO = 1.45  # wider than 1.45 x the median width: grains side by side
+CLUMP_MAX_PCT = 5.0  # more clump area than this: ask to spread the grains and scan again
 
 
 def foreground_mask(img: np.ndarray) -> np.ndarray:
@@ -151,17 +152,73 @@ def mark_clumps(grains: list[Grain]) -> None:
         g.clump = g.width_mm > CLUMP_WIDTH_RATIO * median_width_mm
 
 
-def classify(img: np.ndarray, px_per_mm: float = PX_PER_MM) -> list[Grain]:
-    """One scan -> its grains, each with a size label, a defect label and a clump flag."""
-    grains = measure(img, segment(img, px_per_mm), px_per_mm)
+def label_grains(img: np.ndarray, labels: np.ndarray, px_per_mm: float) -> list[Grain]:
+    """Measure the grains of one label image and give each a defect label and a clump flag."""
+    grains = measure(img, labels, px_per_mm)
     for g in grains:
         g.defect = defect_label(g)
     mark_clumps(grains)
     return grains
 
 
-def draw_debug(img: np.ndarray, labels: np.ndarray) -> np.ndarray:
-    """Copy of the image with each grain's contour in green and the count on top."""
+def classify(img: np.ndarray, px_per_mm: float = PX_PER_MM) -> list[Grain]:
+    """One scan -> its grains, each with a size label, a defect label and a clump flag."""
+    return label_grains(img, segment(img, px_per_mm), px_per_mm)
+
+
+@dataclass
+class Report:
+    n_grains: int  # grains used for the percentages (clumps left out)
+    measured: dict[str, float]  # % by weight from the scans (source: measured)
+    manual: dict[str, float]  # % typed in by the grader (source: manual)
+    grade: Grade
+    clump_pct: float  # share of the area in clumps, left out of the percentages
+    rescan: bool  # too many clumps: spread the grains and scan again
+
+
+def report(grains: list[Grain], manual: dict[str, float]) -> Report:
+    """All the grains of one sample (all its scans) -> % by weight -> Type (area = weight)."""
+    clean = [g for g in grains if not g.clump]
+    all_px = sum(g.area_px for g in grains)
+    clean_px = sum(g.area_px for g in clean)
+
+    def pct(rows: list[Grain]) -> float:
+        return 100 * sum(g.area_px for g in rows) / clean_px
+
+    measured = {}
+    if clean_px:  # no grains: no measured columns, so the grade is INCOMPLETE
+        measured = {
+            "broken_plus_quirera": pct([g for g in clean if g.size != "whole"]),
+            "quirera": pct([g for g in clean if g.size == "quirera"]),
+            "rajado": pct([g for g in clean if g.defect == "rajado"]),
+            "picado_manchado": pct([g for g in clean if g.defect == "picado_manchado"]),
+        }
+    clump_pct = 100 * (all_px - clean_px) / all_px if all_px else 0.0
+    return Report(
+        n_grains=len(clean),
+        measured=measured,
+        manual=dict(manual),
+        grade=grade({**manual, **measured}),
+        clump_pct=clump_pct,
+        rescan=clump_pct > CLUMP_MAX_PCT,
+    )
+
+
+DEFECT_BGR = {"none": (0, 255, 0), "rajado": (0, 0, 255), "picado_manchado": (255, 0, 0)}
+CLUMP_BGR = (0, 255, 255)  # yellow
+
+
+def draw_debug(
+    img: np.ndarray, labels: np.ndarray, grains: list[Grain] | None = None
+) -> np.ndarray:
+    """Contours colored by defect (green none, red rajado, blue picado/manchado, yellow clump).
+
+    Whole grains get a thin line, broken and quirera a thick one.
+    """
+    style = {
+        g.label: (CLUMP_BGR if g.clump else DEFECT_BGR[g.defect], 1 if g.size == "whole" else 3)
+        for g in grains or []
+    }
     out = img.copy()
     for i, box in enumerate(ndimage.find_objects(labels), start=1):
         if box is None:
@@ -171,7 +228,8 @@ def draw_debug(img: np.ndarray, labels: np.ndarray) -> np.ndarray:
         contours, _ = cv2.findContours(
             grain, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE, offset=offset
         )
-        cv2.drawContours(out, contours, -1, (0, 255, 0), 1)
+        color, thickness = style.get(i, (DEFECT_BGR["none"], 1))
+        cv2.drawContours(out, contours, -1, color, thickness)
     text = f"{labels.max()} grains"
     cv2.putText(out, text, (20, 50), cv2.FONT_HERSHEY_SIMPLEX, 1.5, (0, 255, 0), 3)
     return out
@@ -188,8 +246,14 @@ def main() -> None:
     if img is None:
         raise SystemExit(f"cannot read {args.image}")
     labels = segment(img, args.px_per_mm)
-    cv2.imwrite(str(args.debug), draw_debug(img, labels))
-    print(f"{labels.max()} grains -> {args.debug}")
+    grains = label_grains(img, labels, args.px_per_mm)
+    cv2.imwrite(str(args.debug), draw_debug(img, labels, grains))
+
+    result = report(grains, manual={})  # one scan, no grader input: the Type stays INCOMPLETE
+    print(f"{result.n_grains} grains, {result.clump_pct:.1f}% of the area in clumps")
+    for column, value in result.measured.items():
+        print(f"  {column:20s} {value:5.2f} %")
+    print(f"debug picture -> {args.debug}")
 
 
 if __name__ == "__main__":
