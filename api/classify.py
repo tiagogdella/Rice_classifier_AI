@@ -1,16 +1,20 @@
-"""The pure core: scanner image -> grains -> Type. This step: segmentation (spec 04)."""
+"""The pure core: scanner image -> grains -> Type (specs 04-05)."""
 
 import argparse
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
 import numpy as np
 from scipy import ndimage
 
+from norm import size_label
+
 PX_PER_MM = 20.0  # synthetic samples; a 600 dpi scan is 600 / 25.4 = 23.6 px/mm
 PEAK_FRACTION = 0.7  # a seed is any point above 70% of the highest distance near it
 PEAK_WINDOW_MM = 1.0  # "near it": about half a grain width, shorter than the way to a neighbor
 MIN_PEAK_MM2 = 0.025  # smaller seeds are rounding noise at a grain's tip (10 px at 20 px/mm)
+MIN_GRAIN_MM2 = 0.25  # smaller blobs are dust, not rice (the smallest quirera is ~1.1 mm2)
 
 
 def foreground_mask(img: np.ndarray) -> np.ndarray:
@@ -59,6 +63,33 @@ def segment(img: np.ndarray, px_per_mm: float = PX_PER_MM) -> np.ndarray:
     gap = (mask > 0) & (labels == 0)
     labels[gap] = ndimage.grey_dilation(labels, size=(3, 3))[gap]
     return labels
+
+
+@dataclass
+class Grain:
+    label: int  # its number in the label image
+    length_mm: float
+    width_mm: float
+    area_px: int
+    size: str  # whole | broken | quirera
+
+
+def measure(labels: np.ndarray, px_per_mm: float) -> list[Grain]:
+    """Length and width from the smallest rotated rectangle around each grain."""
+    grains = []
+    min_area_px = MIN_GRAIN_MM2 * px_per_mm**2
+    for i, box in enumerate(ndimage.find_objects(labels), start=1):
+        if box is None:
+            continue
+        grain = (labels[box] == i).astype(np.uint8)
+        area_px = int(grain.sum())
+        if area_px < min_area_px:
+            continue
+        contours, _ = cv2.findContours(grain, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        _, (w_px, h_px), _ = cv2.minAreaRect(max(contours, key=cv2.contourArea))
+        length_mm, width_mm = max(w_px, h_px) / px_per_mm, min(w_px, h_px) / px_per_mm
+        grains.append(Grain(i, length_mm, width_mm, area_px, size_label(length_mm, width_mm)))
+    return grains
 
 
 def draw_debug(img: np.ndarray, labels: np.ndarray) -> np.ndarray:
