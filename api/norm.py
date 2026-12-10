@@ -1,9 +1,27 @@
 """IN MAPA 6/2009, Annex V (parboiled polished rice): the law as data (spec 05).
 
-This module knows percentages only: no images, no OpenCV. The pipeline measures; this judges.
+This module knows millimeters and percentages only: no images, no OpenCV.
+The pipeline measures; this judges.
 """
 
 from dataclasses import dataclass
+
+# --- Size (Annex I, art. 2; spec 01) ---------------------------------------------------------
+CLASS_MIN_MM = 6.00  # longo fino (grader, 2026-12-04)
+BROKEN_BELOW_MM = 0.75 * CLASS_MIN_MM  # 4.50 mm: shorter than 3/4 of the class minimum is broken
+QUIRERA_BELOW_MM = 1.60  # passes the 1.60 mm round-hole sieve: modeled as narrower than 1.60
+
+
+def size_label(length_mm: float, width_mm: float) -> str:
+    """Sieve first, then the 3/4 length rule: quirera, broken or whole."""
+    if width_mm < QUIRERA_BELOW_MM:
+        return "quirera"
+    if length_mm >= BROKEN_BELOW_MM:
+        return "whole"
+    return "broken"
+
+
+# --- Type (Annex V) --------------------------------------------------------------------------
 
 # Annex V, max % by weight per Type. Copied from the official table (spec 01), comma -> dot.
 TYPE_LIMITS: dict[str, dict[str, float]] = {

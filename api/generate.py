@@ -16,11 +16,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-# --- Scale and norm rules (spec 01) ---------------------------------------------------------
+from norm import CLASS_MIN_MM, size_label  # the size rule lives in one place: norm.py
+
+# --- Scale -----------------------------------------------------------------------------------
 PX_PER_MM = 20.0  # real scans: 600 dpi = 23.6 px/mm; 20 keeps files light
-CLASS_MIN_MM = 6.0  # longo fino
-BROKEN_BELOW_MM = 0.75 * CLASS_MIN_MM  # 4.50 mm: shorter than this is broken
-QUIRERA_BELOW_MM = 1.60  # narrower than the 1.60 mm sieve hole is quirera
 
 # --- Size ranges in mm (provisional: check on real scans) ------------------------------------
 WHOLE_LENGTH_MM = (6.0, 7.4)
@@ -68,15 +67,6 @@ def sample_rates(rng: np.random.Generator) -> Rates:
         rajado=rng.uniform(0.0, 0.04),
         picado_manchado=rng.uniform(0.0, 0.08),
     )
-
-
-def size_label(length_mm: float, width_mm: float) -> str:
-    """The norm's size rule (spec 01): sieve first, then the 3/4 length rule."""
-    if width_mm < QUIRERA_BELOW_MM:
-        return "quirera"
-    if length_mm >= BROKEN_BELOW_MM:
-        return "whole"
-    return "broken"
 
 
 def pick_defect(rng: np.random.Generator, rates: Rates) -> str:

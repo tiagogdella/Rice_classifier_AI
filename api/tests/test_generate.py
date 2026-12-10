@@ -4,14 +4,8 @@ import cv2
 import numpy as np
 import pytest
 
-from generate import (
-    BROKEN_BELOW_MM,
-    QUIRERA_BELOW_MM,
-    Rates,
-    build_sample,
-    make_grain,
-    size_label,
-)
+from generate import Rates, build_sample, make_grain
+from norm import BROKEN_BELOW_MM, QUIRERA_BELOW_MM, size_label
 
 # Small images keep the tests fast.
 SMALL = {"width_px": 900, "height_px": 700, "n_grains": 50}
