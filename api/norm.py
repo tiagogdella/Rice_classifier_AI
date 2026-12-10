@@ -1,0 +1,76 @@
+"""IN MAPA 6/2009, Annex V (parboiled polished rice): the law as data (spec 05).
+
+This module knows percentages only: no images, no OpenCV. The pipeline measures; this judges.
+"""
+
+from dataclasses import dataclass
+
+# Annex V, max % by weight per Type. Copied from the official table (spec 01), comma -> dot.
+TYPE_LIMITS: dict[str, dict[str, float]] = {
+    "1": {"foreign_matter": 0.05, "moldy_fermented": 0.20, "non_gelatinized": 20.00,
+          "damaged": 0.50, "rajado": 1.00, "picado_manchado": 1.75,
+          "broken_plus_quirera": 4.50, "quirera": 0.40},
+    "2": {"foreign_matter": 0.10, "moldy_fermented": 0.40, "non_gelatinized": 25.00,
+          "damaged": 1.00, "rajado": 1.50, "picado_manchado": 3.00,
+          "broken_plus_quirera": 7.00, "quirera": 0.50},
+    "3": {"foreign_matter": 0.15, "moldy_fermented": 0.60, "non_gelatinized": 35.00,
+          "damaged": 1.50, "rajado": 2.00, "picado_manchado": 4.50,
+          "broken_plus_quirera": 9.00, "quirera": 0.75},
+    "4": {"foreign_matter": 0.20, "moldy_fermented": 0.80, "non_gelatinized": 45.00,
+          "damaged": 2.00, "rajado": 3.00, "picado_manchado": 6.00,
+          "broken_plus_quirera": 11.00, "quirera": 1.00},
+    "5": {"foreign_matter": 0.25, "moldy_fermented": 1.00, "non_gelatinized": 55.00,
+          "damaged": 3.00, "rajado": 4.00, "picado_manchado": 8.00,
+          "broken_plus_quirera": 15.00, "quirera": 1.25},
+}  # fmt: skip
+
+# Annex V notes: each one alone makes the sample Out of Type.
+NON_PARBOILED_MAX_PCT = 0.30
+MARINHEIRO_MAX_PER_1000G = 5
+
+MEASURED = ("rajado", "picado_manchado", "broken_plus_quirera", "quirera")  # from the photo
+MANUAL = (
+    "foreign_matter",
+    "moldy_fermented",
+    "non_gelatinized",
+    "damaged",
+    "non_parboiled",
+    "marinheiro_per_1000g",
+)  # typed in by the grader
+
+# Safety margin (percentage points) added to measured columns only. Provisional: the step 06
+# eval replaces these with the real measured error. Not a flat 0.5: quirera's Type 1 limit is 0.40.
+MARGIN_PP = {"broken_plus_quirera": 0.5, "quirera": 0.1, "rajado": 0.25, "picado_manchado": 0.25}
+
+OUT_OF_TYPE = "Out of Type"
+INCOMPLETE = "INCOMPLETE"
+
+
+@dataclass(frozen=True)
+class Grade:
+    type: str  # "1".."5", OUT_OF_TYPE or INCOMPLETE
+    border: bool  # True: without the margin the Type would be better -> the grader checks
+    missing: tuple[str, ...] = ()
+
+
+def best_type(pct: dict[str, float], with_margin: bool) -> str:
+    """The best Type whose every column is within its limit (the norm says "max", so <=)."""
+    if pct["non_parboiled"] > NON_PARBOILED_MAX_PCT:
+        return OUT_OF_TYPE
+    if pct["marinheiro_per_1000g"] > MARINHEIRO_MAX_PER_1000G:
+        return OUT_OF_TYPE
+    margin = MARGIN_PP if with_margin else {}
+    for type_, limits in TYPE_LIMITS.items():
+        # round: 0.9 + 0.25 must be 1.15, not 1.1500000000000001
+        if all(round(pct[k] + margin.get(k, 0.0), 6) <= limit for k, limit in limits.items()):
+            return type_
+    return OUT_OF_TYPE
+
+
+def grade(pct: dict[str, float]) -> Grade:
+    """Type with the margin (what the report says) and the border flag."""
+    missing = tuple(k for k in MEASURED + MANUAL if k not in pct)
+    if missing:
+        return Grade(INCOMPLETE, border=False, missing=missing)  # never assume 0%
+    with_margin = best_type(pct, with_margin=True)
+    return Grade(with_margin, border=with_margin != best_type(pct, with_margin=False))
