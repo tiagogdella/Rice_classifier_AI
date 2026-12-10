@@ -50,18 +50,36 @@ table), so it is adapted here.
 
 ## Acceptance criteria
 
-- [ ] broken 4.0 + quirera 0.1, the rest within Type 1 → Type 1
-- [ ] broken + quirera 4.6 → Type 2
-- [ ] rajado 4.5 → Out of Type
-- [ ] rajado 0.9 (+0.25 margin = 1.15 > 1.00) → Type 2, border = true
-- [ ] a missing manual column → INCOMPLETE
-- [ ] non-parboiled 0.31 → Out of Type
-- [ ] quirera 0.0 with margins → Type 1 is still reachable
-- [ ] a drawn 6.0 × 1.8 mm grain at several angles → length and width within 0.1 mm
-- [ ] a picado broken grain → broken **and** picado/manchado
-- [ ] synthetic samples: measured % close to the step 03 ground truth (tolerance set here,
+- [x] broken 4.0 + quirera 0.1, the rest within Type 1 → Type 1
+- [x] broken + quirera 4.6 → Type 2
+- [x] rajado 4.5 → Out of Type
+- [x] rajado 0.9 (+0.25 margin = 1.15 > 1.00) → Type 2, border = true
+- [x] a missing manual column → INCOMPLETE
+- [x] non-parboiled 0.31 → Out of Type
+- [x] quirera 0.0 with margins → Type 1 is still reachable
+- [x] a drawn 6.0 × 1.8 mm grain at several angles → length and width within 0.1 mm
+- [x] a picado broken grain → broken **and** picado/manchado
+- [x] synthetic samples: measured % close to the step 03 ground truth (tolerance set here,
       tightened in step 06)
 - [ ] 20 grains in the debug picture checked by eye
-- [ ] ruff clean, all tests pass
+- [x] ruff clean, all tests pass (81)
+
+## Results (2026-12-10)
+
+- The size rule moved to `norm.py`, so the generator and the classifier share one copy.
+- Length error on synthetic grains: median −0.003 mm (worst 5%: −0.10 mm). Size label right
+  for 258 of 259 grains.
+- Defect thresholds kept from the tech lead, except black point > 0.2% (they used 0.3%). Rajado
+  red is measured against the **sample's** median: against the grain's own median, 74 of 220
+  rajados were missed. On spread photos, 220/220 rajados are caught, and 12 of 7,391 good grains
+  are wrongly called picado/manchado.
+- Measured % vs ground truth, 30 spread scans (pp, worst case): broken + quirera −0.00 / +2.07,
+  quirera −0.11 / +0.38, rajado −0.46 / +0.17, picado/manchado −0.45 / +0.81.
+  **For step 06:** broken + quirera never comes out under the truth (safe), but rajado,
+  picado/manchado and quirera can come out under by more than their margins. The eval must set
+  the real margins.
+- First real scan (300 dpi, dark cloth): the background works, but grains were too crowded and
+  the outline sits slightly inside the translucent edge. Next real scan: 600 dpi, 300–400
+  grains spread apart; compare lengths with a caliper.
 
 Out of scope: the mill spec, pin-prick vs picado, the eval and the real margins (step 06), API, DB.
