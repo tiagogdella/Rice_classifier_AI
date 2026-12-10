@@ -17,6 +17,17 @@ MIN_PEAK_MM2 = 0.025  # smaller seeds are rounding noise at a grain's tip (10 px
 MIN_GRAIN_MM2 = 0.25  # smaller blobs are dust, not rice (the smallest quirera is ~1.1 mm2)
 
 
+# Color rules, relative to the grain or the sample (so the scanner light does not change them).
+CORE_BORDER_MM = 0.15  # the border of every grain is darker: read color only inside it
+STAIN_BELOW = 0.80  # stain pixel: darker than 80% of the grain's brightness
+STAIN_MIN_SHARE = 0.02  # manchado: stain on more than 2% of the core
+BLACK_BELOW = 0.35  # black pixel: darker than 35% of the grain's brightness
+BLACK_MIN_SHARE = 0.002  # picado: black point on more than 0.2% of the core
+RED_ABOVE = 15  # red pixel: (R - G) more than 15 above the sample's median grain pixel
+RAJADO_MIN_SHARE = 0.05  # rajado: red streak on more than 5% of the core
+CLUMP_WIDTH_RATIO = 1.45  # wider than 1.45 x the median width: grains side by side
+
+
 def foreground_mask(img: np.ndarray) -> np.ndarray:
     """Grain pixels = 255, background = 0, with holes (picado points, stains) filled."""
     gray = cv2.GaussianBlur(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (5, 5), 0)
@@ -72,12 +83,24 @@ class Grain:
     width_mm: float
     area_px: int
     size: str  # whole | broken | quirera
+    brightness: float  # median gray of the core
+    stain_share: float  # share of the core darker than STAIN_BELOW x brightness
+    black_share: float  # share of the core darker than BLACK_BELOW x brightness
+    red_share: float  # share of the core redder than the sample by RED_ABOVE
+    defect: str = "none"  # none | rajado | picado_manchado
+    clump: bool = False  # grains side by side: left out of the percentages
 
 
-def measure(labels: np.ndarray, px_per_mm: float) -> list[Grain]:
-    """Length and width from the smallest rotated rectangle around each grain."""
-    grains = []
+def measure(img: np.ndarray, labels: np.ndarray, px_per_mm: float) -> list[Grain]:
+    """Size from the smallest rotated rectangle; color from the core of each grain."""
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    redness = img[..., 2].astype(np.int16) - img[..., 1]  # R - G: high on a red streak
+    sample_red = float(np.median(redness[labels > 0]))  # most grains are good
+    border_px = round(CORE_BORDER_MM * px_per_mm)
+    kernel = np.ones((2 * border_px + 1, 2 * border_px + 1), np.uint8)
     min_area_px = MIN_GRAIN_MM2 * px_per_mm**2
+
+    grains = []
     for i, box in enumerate(ndimage.find_objects(labels), start=1):
         if box is None:
             continue
@@ -88,7 +111,52 @@ def measure(labels: np.ndarray, px_per_mm: float) -> list[Grain]:
         contours, _ = cv2.findContours(grain, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
         _, (w_px, h_px), _ = cv2.minAreaRect(max(contours, key=cv2.contourArea))
         length_mm, width_mm = max(w_px, h_px) / px_per_mm, min(w_px, h_px) / px_per_mm
-        grains.append(Grain(i, length_mm, width_mm, area_px, size_label(length_mm, width_mm)))
+
+        core = cv2.erode(grain, kernel) > 0
+        if core.sum() < 20:  # tiny grain: use all of it
+            core = grain > 0
+        g = gray[box][core]
+        brightness = float(np.median(g))
+        grains.append(
+            Grain(
+                label=i,
+                length_mm=length_mm,
+                width_mm=width_mm,
+                area_px=area_px,
+                size=size_label(length_mm, width_mm),
+                brightness=brightness,
+                stain_share=float((g < STAIN_BELOW * brightness).mean()),
+                black_share=float((g < BLACK_BELOW * brightness).mean()),
+                red_share=float((redness[box][core] > sample_red + RED_ABOVE).mean()),
+            )
+        )
+    return grains
+
+
+def defect_label(grain: Grain) -> str:
+    """One defect per grain, the most severe wins: rajado > picado/manchado (art. 36)."""
+    if grain.red_share > RAJADO_MIN_SHARE:
+        return "rajado"
+    if grain.black_share > BLACK_MIN_SHARE or grain.stain_share > STAIN_MIN_SHARE:
+        return "picado_manchado"
+    return "none"
+
+
+def mark_clumps(grains: list[Grain]) -> None:
+    """Flag blobs much wider than the sample's median grain: grains lying side by side."""
+    if not grains:
+        return
+    median_width_mm = float(np.median([g.width_mm for g in grains]))
+    for g in grains:
+        g.clump = g.width_mm > CLUMP_WIDTH_RATIO * median_width_mm
+
+
+def classify(img: np.ndarray, px_per_mm: float = PX_PER_MM) -> list[Grain]:
+    """One scan -> its grains, each with a size label, a defect label and a clump flag."""
+    grains = measure(img, segment(img, px_per_mm), px_per_mm)
+    for g in grains:
+        g.defect = defect_label(g)
+    mark_clumps(grains)
     return grains
 
 
