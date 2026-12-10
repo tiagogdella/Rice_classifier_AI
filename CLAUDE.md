@@ -45,18 +45,19 @@ A report that gives a better Type than the truth is a **dangerous report** and b
 
 ## Spec template
 
-Each spec in `docs/specs/` follows this shape:
+Each spec in `docs/specs/` follows this shape. Keep it **short** (about one page): the user
+reads all of it with full attention, and it saves context. Explanations, diagrams and
+alternatives go in the chat, not in the spec.
 
 ```
 # NN - Title
-## Goal            - what we want, in 1-3 sentences
-## Context         - why now, what it depends on
-## Design          - components, data flow, diagram if useful
-## Decisions       - choice made, alternatives considered, trade-off
-## Out of scope    - what we are NOT doing in this step
-## Tasks           - small ordered checklist
-## How we test it  - tests and eval checks
-## Concepts to learn - system design / architecture ideas this step teaches
+## Context, problem and goal      - why now, what is missing, what we want (a few sentences)
+## Functional requirements        - numbered: what the code must do
+## Non-functional requirements    - only if there are any (speed, purity, portability...)
+## Business rules                 - the norm and domain rules, with exact numbers; note where
+                                    we differ from the tech lead's step and why (one line)
+## Acceptance criteria            - checklist of tests/checks that mean "done"
+Out of scope: one line at the end.
 ```
 
 ## Stack
