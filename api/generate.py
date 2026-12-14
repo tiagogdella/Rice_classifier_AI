@@ -60,13 +60,28 @@ class GrainSpec:
         return 2 * self.half_width_px / PX_PER_MM
 
 
-def sample_rates(rng: np.random.Generator) -> Rates:
-    return Rates(
-        broken=rng.uniform(0.02, 0.16),
-        quirera=rng.uniform(0.0, 0.03),
-        rajado=rng.uniform(0.0, 0.04),
-        picado_manchado=rng.uniform(0.0, 0.08),
-    )
+# Ranges for the per-sample chances. "default" spreads samples across all Types (mostly decided
+# by broken). "near-limit" is good rice (low broken) with rajado and picado/manchado close to
+# their Type 1-2 limits: the case where a near-limit warning matters (spec 06).
+RATE_RANGES: dict[str, dict[str, tuple[float, float]]] = {
+    "default": {
+        "broken": (0.02, 0.16),
+        "quirera": (0.0, 0.03),
+        "rajado": (0.0, 0.04),
+        "picado_manchado": (0.0, 0.08),
+    },
+    "near-limit": {
+        "broken": (0.02, 0.055),
+        "quirera": (0.0, 0.006),
+        "rajado": (0.005, 0.013),
+        "picado_manchado": (0.01, 0.026),
+    },
+}
+
+
+def sample_rates(rng: np.random.Generator, profile: str = "default") -> Rates:
+    # One draw per field, in field order, so "default" samples stay identical to before.
+    return Rates(**{name: rng.uniform(*span) for name, span in RATE_RANGES[profile].items()})
 
 
 def pick_defect(rng: np.random.Generator, rates: Rates) -> str:
@@ -281,10 +296,11 @@ def build_sample(
     width_px: int = WIDTH_PX,
     height_px: int = HEIGHT_PX,
     n_grains: int = N_GRAINS,
+    profile: str = "default",
 ) -> tuple[np.ndarray, dict]:
     """Build one image and its ground truth. Pure: same arguments, same result."""
     rng = np.random.default_rng(seed)
-    rates = sample_rates(rng)
+    rates = sample_rates(rng, profile)
     img = np.zeros((height_px, width_px, 3), np.uint8)  # black background (ADR 005)
     labels = np.zeros((height_px, width_px), np.int32)
     placed: list[Placed] = []
@@ -310,6 +326,7 @@ def build_sample(
         "px_per_mm": PX_PER_MM,
         "class_min_mm": CLASS_MIN_MM,
         "touch_prob": touch_prob,
+        "profile": profile,
         "grains": grains,
         "percent_by_weight": percent,
     }
@@ -323,11 +340,12 @@ def main() -> None:
     parser.add_argument("count", type=int, help="number of samples")
     parser.add_argument("touch_prob", type=float, help="chance a grain touches the previous one")
     parser.add_argument("--seed", type=int, default=0, help="sample k uses seed + k")
+    parser.add_argument("--profile", choices=sorted(RATE_RANGES), default="default")
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for k in range(args.count):
-        img, truth = build_sample(args.seed + k, args.touch_prob)
+        img, truth = build_sample(args.seed + k, args.touch_prob, profile=args.profile)
         name = f"sample-{k:03d}"
         truth["image"] = f"{name}.png"
         cv2.imwrite(str(args.out_dir / f"{name}.png"), img)

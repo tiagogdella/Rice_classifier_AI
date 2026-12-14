@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 import pytest
 
-from generate import Rates, build_sample, make_grain
+from generate import RATE_RANGES, Rates, build_sample, make_grain, sample_rates
 from norm import BROKEN_BELOW_MM, QUIRERA_BELOW_MM, size_label
 
 # Small images keep the tests fast.
@@ -102,3 +102,17 @@ def test_every_grain_is_inside_the_image() -> None:
         assert 0 <= g["cx"] < w and 0 <= g["cy"] < h
     assert not img[0, :].any() and not img[-1, :].any()  # nothing touches the border
     assert not img[:, 0].any() and not img[:, -1].any()
+
+
+@pytest.mark.parametrize("profile", sorted(RATE_RANGES))
+def test_rates_stay_inside_their_profile(profile: str) -> None:
+    rng = np.random.default_rng(0)
+    for _ in range(50):
+        rates = sample_rates(rng, profile)
+        for name, (low, high) in RATE_RANGES[profile].items():
+            assert low <= getattr(rates, name) <= high
+
+
+def test_profile_is_recorded_in_the_ground_truth() -> None:
+    _, truth = build_sample(seed=1, touch_prob=0.01, profile="near-limit", **SMALL)
+    assert truth["profile"] == "near-limit"
