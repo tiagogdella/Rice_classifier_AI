@@ -56,23 +56,27 @@ MANUAL = (
     "marinheiro_per_1000g",
 )  # typed in by the grader
 
-# Safety margin (percentage points) added to measured columns only. Provisional: the step 06
-# eval replaces these with the real measured error. Not a flat 0.5: quirera's Type 1 limit is 0.40.
-MARGIN_PP = {"broken_plus_quirera": 0.5, "quirera": 0.1, "rajado": 0.25, "picado_manchado": 0.25}
+# Measurement uncertainty (percentage points) of each measured column: how much the photo can
+# read too LOW (p95 under-measurement in the eval). Used only to warn, never to change the Type
+# (ADR 006). Provisional until the step 06 calibration set measures them.
+UNCERTAINTY_PP = {
+    "broken_plus_quirera": 0.5,
+    "quirera": 0.1,
+    "rajado": 0.25,
+    "picado_manchado": 0.25,
+}
 
 OUT_OF_TYPE = "Out of Type"
 INCOMPLETE = "INCOMPLETE"
+NO_MARGIN: dict[str, float] = {}
+TYPES = ("1", "2", "3", "4", "5", OUT_OF_TYPE)  # best to worst
 
 
 @dataclass(frozen=True)
 class Grade:
-    type: str  # "1".."5", OUT_OF_TYPE or INCOMPLETE
-    border: bool  # True: without the margin the Type would be better -> the grader checks
+    type: str  # "1".."5", OUT_OF_TYPE or INCOMPLETE, exactly as measured
+    near_limit: tuple[str, ...] = ()  # columns that could cross this Type's limit: grader checks
     missing: tuple[str, ...] = ()
-
-
-NO_MARGIN: dict[str, float] = {}
-TYPES = ("1", "2", "3", "4", "5", OUT_OF_TYPE)  # best to worst
 
 
 def is_better(type_a: str, type_b: str) -> bool:
@@ -93,10 +97,14 @@ def best_type(pct: dict[str, float], margin_pp: dict[str, float]) -> str:
     return OUT_OF_TYPE
 
 
-def grade(pct: dict[str, float], margin_pp: dict[str, float] = MARGIN_PP) -> Grade:
-    """Type with the margin (what the report says) and the border flag."""
+def grade(pct: dict[str, float], uncertainty_pp: dict[str, float] = UNCERTAINTY_PP) -> Grade:
+    """The Type as measured, plus the measured columns that sit too close to its limit."""
     missing = tuple(k for k in MEASURED + MANUAL if k not in pct)
     if missing:
-        return Grade(INCOMPLETE, border=False, missing=missing)  # never assume 0%
-    with_margin = best_type(pct, margin_pp)
-    return Grade(with_margin, border=with_margin != best_type(pct, NO_MARGIN))
+        return Grade(INCOMPLETE, missing=missing)  # never assume 0%
+    type_ = best_type(pct, NO_MARGIN)
+    if type_ == OUT_OF_TYPE:
+        return Grade(type_)  # already the worst: nothing to warn about
+    limits = TYPE_LIMITS[type_]
+    near = tuple(k for k in MEASURED if round(pct[k] + uncertainty_pp.get(k, 0.0), 6) > limits[k])
+    return Grade(type_, near_limit=near)
