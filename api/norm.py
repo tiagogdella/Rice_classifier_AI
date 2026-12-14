@@ -71,24 +71,32 @@ class Grade:
     missing: tuple[str, ...] = ()
 
 
-def best_type(pct: dict[str, float], with_margin: bool) -> str:
+NO_MARGIN: dict[str, float] = {}
+TYPES = ("1", "2", "3", "4", "5", OUT_OF_TYPE)  # best to worst
+
+
+def is_better(type_a: str, type_b: str) -> bool:
+    """True if type_a is a better grade than type_b (Type 1 is the best)."""
+    return TYPES.index(type_a) < TYPES.index(type_b)
+
+
+def best_type(pct: dict[str, float], margin_pp: dict[str, float]) -> str:
     """The best Type whose every column is within its limit (the norm says "max", so <=)."""
     if pct["non_parboiled"] > NON_PARBOILED_MAX_PCT:
         return OUT_OF_TYPE
     if pct["marinheiro_per_1000g"] > MARINHEIRO_MAX_PER_1000G:
         return OUT_OF_TYPE
-    margin = MARGIN_PP if with_margin else {}
     for type_, limits in TYPE_LIMITS.items():
         # round: 0.9 + 0.25 must be 1.15, not 1.1500000000000001
-        if all(round(pct[k] + margin.get(k, 0.0), 6) <= limit for k, limit in limits.items()):
+        if all(round(pct[k] + margin_pp.get(k, 0.0), 6) <= limit for k, limit in limits.items()):
             return type_
     return OUT_OF_TYPE
 
 
-def grade(pct: dict[str, float]) -> Grade:
+def grade(pct: dict[str, float], margin_pp: dict[str, float] = MARGIN_PP) -> Grade:
     """Type with the margin (what the report says) and the border flag."""
     missing = tuple(k for k in MEASURED + MANUAL if k not in pct)
     if missing:
         return Grade(INCOMPLETE, border=False, missing=missing)  # never assume 0%
-    with_margin = best_type(pct, with_margin=True)
-    return Grade(with_margin, border=with_margin != best_type(pct, with_margin=False))
+    with_margin = best_type(pct, margin_pp)
+    return Grade(with_margin, border=with_margin != best_type(pct, NO_MARGIN))
