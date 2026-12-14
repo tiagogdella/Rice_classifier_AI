@@ -78,6 +78,29 @@ Above Type 5 -> Out of Type. Also Out of Type: non-parboiled grains > 0.30%, or 
 |---|---|---|
 | Time per sample | ~20 min | scan + report, grader reviews |
 
+## Eval results (synthetic, step 06, 2026-12-14)
+
+`uv run python -m eval.evaluate <folder>` (from `api/`). The Type is reported as measured. A
+report is **warned** when a column is within its uncertainty of the Type limit (ADR 006).
+**Silent dangerous** = better Type than the truth with no warning; it fails the build.
+
+| Set | Photos | Refused | Right Type | Warned | Dangerous (silent) | Time/photo |
+|---|---|---|---|---|---|---|
+| calibration (seeds 2000+) | 200 | 0 | 181 | 13 | 2 (**0**) | 0.55 s |
+| test, held out (seeds 1000+) | 30 | 0 | 29 | 4 | 0 (**0**) | 0.54 s |
+| near-limit (good rice near Type 1-2 limits) | 50 | 0 | 45 | 6 | 0 (**0**) | 0.55 s |
+| touching (rushed spreading) | 20 | 15 | 4 of 5 | 0 | 0 (**0**) | 0.57 s |
+
+With the old safety margin (ADR 003), the test set gave 24/30 right instead of 29/30, with the
+same 0 dangerous reports.
+
+Measurement uncertainty (p95 under-measurement on the calibration set, rounded up to 0.05 pp):
+broken + quirera 0.05, quirera 0.10, rajado 0.05, picado/manchado 0.25. These are **synthetic
+only**; recalibrate with real scans graded by the grader.
+
+**LLM baseline** (same 5 test scans, same table): right Type **0/5** vs ours **5/5**, at
+US$ 0.0026 and ~4 s per scan. Details in [ADR 001](docs/adr/001-measure-grain-by-grain.md).
+
 ## Decisions
 
 Architecture decision records in [docs/adr/](docs/adr/):

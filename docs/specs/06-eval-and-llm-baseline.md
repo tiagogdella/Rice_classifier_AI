@@ -53,11 +53,14 @@ with numbers what a vision LLM does on the same photos (for ADR 001).
 ## Acceptance criteria
 
 - [x] `is_better` tests: 2 vs 3 → better; Out of Type vs 5 → worse; 1 vs Out of Type → better
-- [ ] `grade` tests: rajado 0.9 → Type 1 with a rajado warning; rajado 0.5 → Type 1, no warning
-- [ ] `UNCERTAINTY_PP` comes from the 200-photo calibration set (the numbers are in the README)
-- [ ] test set and near-limit set: **0 silent dangerous**; right/warned/refused recorded
-- [ ] touching set: refused count recorded; no silent dangerous among accepted photos
-- [ ] baseline run on 5 photos: Type vs truth and cost per photo recorded
-- [ ] README and ADR 001 updated with the numbers; ruff clean, all tests pass
+- [x] `grade` tests: rajado 0.9 → Type 1 with a rajado warning; rajado 0.5 → Type 1, no warning
+- [x] `UNCERTAINTY_PP` comes from the 200-photo calibration set (the numbers are in the README)
+- [x] test set and near-limit set: **0 silent dangerous**; right/warned/refused recorded
+- [x] touching set: refused count recorded; no silent dangerous among accepted photos
+- [x] baseline run on 5 photos: Type vs truth and cost per photo recorded
+- [x] README and ADR 001 updated with the numbers; ruff clean, all tests pass (102)
+
+Results: see README "Eval results" and ADR 001 "Evidence". Also found: a bad find-and-replace
+had overwritten two Type tests that still passed; fixed in its own commit.
 
 Out of scope: running the eval in GitHub Actions, real scans in the eval, the mill spec.
