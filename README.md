@@ -26,7 +26,8 @@ For each grain, the system:
   The grader enters those.
 - If any column is missing, the report says **INCOMPLETE**. It never assumes 0%.
 
-**Safety rule:** in doubt, the report goes **down** one Type, never up.
+**Safety rule:** the Type is reported as measured, with a **near-limit warning** when the
+measurement error could cross a Type limit; the grader confirms those (ADR 006).
 
 ## Defects measured by the system
 
@@ -83,9 +84,10 @@ Architecture decision records in [docs/adr/](docs/adr/):
 
 - [001 - Measure grain by grain](docs/adr/001-measure-grain-by-grain.md)
 - [002 - Area as weight](docs/adr/002-area-as-weight.md)
-- [003 - When in doubt, drop one Type](docs/adr/003-when-in-doubt-drop-one-type.md)
+- [003 - When in doubt, drop one Type](docs/adr/003-when-in-doubt-drop-one-type.md) (superseded by 006)
 - [004 - Law and mill policy as data](docs/adr/004-law-and-mill-policy-as-data.md)
 - [005 - Scan background](docs/adr/005-scan-background.md) (Proposed)
+- [006 - Report as measured, warn near limits](docs/adr/006-report-as-measured-warn-near-limits.md)
 
 ## Legal sources
 

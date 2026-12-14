@@ -15,9 +15,10 @@ experiment, see ADR 005) and scanned on a flatbed scanner. The system:
 5. **Returns the Type (Tipo)** using Annex V (parboiled polished), plus a mill spec check.
    Defects the system does not measure are entered by the grader.
 
-**Safety rule:** when in doubt, the report goes **down** one Type, never up.
-A human grader always reviews the result.
-A report that gives a better Type than the truth is a **dangerous report** and breaks the build.
+**Safety rule (ADR 006):** the report gives the Type **as measured**, and a **near-limit
+warning** when the measurement error could cross a Type limit. A human grader always reviews
+the result. A report with a better Type than the truth and **no warning** is a **silent
+dangerous report**, and it breaks the build.
 
 **Version 2:** a model trained on grains labeled by the grader replaces the color rules.
 
@@ -102,7 +103,8 @@ Principles:
   INCOMPLETE, never an assumed 0%.
 - **Size first, then defect:** each grain gets a size label and a defect label, independently.
 - **Thin layers around the core:** API (FastAPI) -> service -> classifier / repository (DB).
-- **Conservative by design:** every uncertainty margin pushes the Type down.
+- **Honest and warned:** numbers are reported as measured; uncertainty becomes a near-limit
+  warning for the grader, never a silently worse Type (ADR 006).
 
 Layout (follows the tech lead's guide, with English names; it grows step by step, so don't
 create empty folders early). See spec 02 for the guide-name -> our-name mapping.

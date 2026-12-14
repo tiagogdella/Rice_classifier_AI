@@ -1,6 +1,6 @@
 # ADR 003 - When in doubt, drop one Type
 
-- Status: Accepted
+- Status: **Superseded** by [ADR 006](006-report-as-measured-warn-near-limits.md) (2026-12-14)
 - Date: 2026-12-04
 
 ## Context

@@ -15,4 +15,4 @@ Estimate `defect weight % ≈ defect area / total area`, assuming near-constant 
   grains may have a different density.
 - Check: in a later step, separate real portions (broken, quirera, defects), weigh them, and
   compare with the area estimate. If the error is large, add a correction factor per category,
-  stored as data. Any error margin pushes the Type down (ADR 003).
+  stored as data. The remaining error becomes a near-limit warning (ADR 006).

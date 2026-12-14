@@ -3,28 +3,31 @@
 ## Context, problem and goal
 
 Step 05 gives a Type, but we don't know how often it is wrong, or wrong in the dangerous
-direction. Its margins are guesses, and spec 05 found that rajado and picado/manchado can be
-under-measured by more than their margin. Goal: an eval script that measures this on the
-synthetic sets, margins set from its numbers, and a baseline showing with numbers what a vision
-LLM does on the same photos (for ADR 001).
+direction. The first eval run showed that the safety margin cost accuracy (29 → 24 right on a
+held-out set) and bought no safety, so the report becomes **honest**: the Type as measured, plus
+a near-limit warning (ADR 006, which replaces ADR 003). Goal: an eval that measures right Type,
+dangerous reports (warned and silent) and the uncertainty per column, and a baseline showing
+with numbers what a vision LLM does on the same photos (for ADR 001).
 
 ## Functional requirements
 
-1. `eval/evaluate.py DIR [--no-margin]` runs `report(classify(img))` on every PNG in DIR,
-   compares it with its JSON ground truth, and prints:
-   - **right Type**, **dangerous reports** (Type better than the truth), **refused** (`rescan`);
-   - per column: mean error and p95 error, and the **p95 under-measurement** (truth − measured);
-   - time per photo.
-   It exits with code **1 if any accepted photo gives a dangerous report**, otherwise 0.
-2. `norm.py` gets `is_better(type_a, type_b)` (1 < 2 < … < 5 < Out of Type), and `grade()`
-   gets an optional margin, so `--no-margin` can show what the margin prevents.
-3. `MARGIN_PP` is set from the eval's p95 under-measurement on a **calibration set**, then
-   checked on a **separate test set** (different seeds).
-4. `eval/baseline.py PNG...` sends each photo to a vision LLM through OpenRouter, asks for the
+1. `eval/evaluate.py DIR` runs `report(classify(img))` on every PNG in DIR, compares it with its
+   JSON ground truth, and prints: **right Type**, **dangerous** (split into **warned** and
+   **silent**), **warned photos**, **refused** (`rescan`); per column: mean error, p95 error,
+   and **p95 under-measurement** (truth − measured); time per photo. It exits with code **1 if
+   any accepted photo gives a silent dangerous report**.
+2. `norm.py`: `is_better(a, b)`. `MARGIN_PP` becomes `UNCERTAINTY_PP`. `grade()` returns the
+   Type **without** any margin, plus `near_limit`: the measured columns where measured +
+   uncertainty crosses the reported Type's limit. (`border` is replaced by `near_limit`.)
+3. `UNCERTAINTY_PP` is set from the p95 under-measurement on a **calibration set** of 200 spread
+   photos, then checked on a **separate test set** (other seeds).
+4. `generate.py` gets an option to make a **near-limit set**: low broken, with rajado and
+   picado/manchado drawn close to their Type 1–2 limits. That's where warnings matter.
+5. `eval/baseline.py PNG...` sends each photo to a vision LLM through OpenRouter, asks for the
    four measured columns as JSON, grades them with **the same table**, and prints the LLM's
    Type, the true Type and the cost per photo. Run it on 5 photos.
-5. Results go into the README (each set, with and without margin, time per photo) and ADR 001
-   (our pipeline vs the LLM, side by side, with cost per photo).
+6. Results go into the README (each set, time per photo) and ADR 001 (our pipeline vs the LLM,
+   side by side, with cost per photo).
 
 ## Non-functional requirements
 
@@ -34,27 +37,26 @@ LLM does on the same photos (for ADR 001).
 
 ## Business rules
 
-- **True Type** = the ground-truth % graded **without** a margin. Synthetic rice has no manual
-  defects, so its manual columns are 0 by construction (here that is a fact, not an
-  assumption).
-- **Dangerous** = predicted Type better than the true Type, on a photo that was **not**
-  refused. A refused photo gives no report, so it can't be dangerous. Refused photos are
-  counted on their own.
-- Always report the three numbers together: right Type, dangerous and refused. (A system that
-  always says Out of Type is never dangerous, and useless.)
-- Margin per column = p95 under-measurement on the calibration set, rounded **up** to 0.05 pp.
-- Differences from the tech lead: our folders (`eval/synthetic/spread`, `.../touching`, PNG not
-  JPG), English names (`avaliar` → `evaluate`, `linha_de_base` → `baseline`), a prompt for
-  parboiled rice (rajado instead of gessado), and a calibration/test split. Calibrating and
-  testing on the same photos would make the margins look better than they are.
+- **True Type** = the ground-truth % graded as is. Synthetic rice has no manual defects, so its
+  manual columns are 0 by construction (here that is a fact, not an assumption).
+- **Dangerous** = reported Type better than the true Type, on a photo that was **not** refused.
+  **Silent** = dangerous with no near-limit warning. Only silent ones fail the build (ADR 006).
+- Always report right Type, dangerous, warned and refused together. (Warning on every photo is
+  never silent, and useless.)
+- Uncertainty per column = p95 under-measurement on the calibration set, rounded **up** to
+  0.05 pp.
+- Differences from the tech lead: no margin on the Type (ADR 006), our folders
+  (`eval/synthetic/...`, PNG not JPG), English names (`avaliar` → `evaluate`, `linha_de_base` →
+  `baseline`), a prompt for parboiled rice (rajado instead of gessado), and a calibration/test
+  split.
 
 ## Acceptance criteria
 
-- [ ] `is_better` tests: 2 vs 3 → better; Out of Type vs 5 → worse; 1 vs Out of Type → better
-- [ ] `evaluate.py` on the spread **test** set exits 0 (no dangerous report)
-- [ ] `--no-margin` numbers recorded, to show what the margin does
-- [ ] touching set: refused count recorded; no dangerous report among accepted photos
-- [ ] margins in `norm.py` come from the calibration set (the numbers are in the README)
+- [x] `is_better` tests: 2 vs 3 → better; Out of Type vs 5 → worse; 1 vs Out of Type → better
+- [ ] `grade` tests: rajado 0.9 → Type 1 with a rajado warning; rajado 0.5 → Type 1, no warning
+- [ ] `UNCERTAINTY_PP` comes from the 200-photo calibration set (the numbers are in the README)
+- [ ] test set and near-limit set: **0 silent dangerous**; right/warned/refused recorded
+- [ ] touching set: refused count recorded; no silent dangerous among accepted photos
 - [ ] baseline run on 5 photos: Type vs truth and cost per photo recorded
 - [ ] README and ADR 001 updated with the numbers; ruff clean, all tests pass
 
