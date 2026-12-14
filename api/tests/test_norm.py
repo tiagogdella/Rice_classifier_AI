@@ -71,25 +71,27 @@ def test_is_better(type_a: str, type_b: str, expected: bool) -> None:
 
 
 # --- Honest Type, near-limit warning (ADR 006) -----------------------------------------------
+# These tests pass their own uncertainty, so recalibrating UNCERTAINTY_PP never breaks them.
 def test_type_is_as_measured_with_a_warning_near_the_limit() -> None:
-    result = grade(sample(rajado=0.9))  # 0.9 + 0.25 uncertainty = 1.15 > the 1.00 limit
+    result = grade(sample(rajado=0.9), {"rajado": 0.25})  # 0.9 + 0.25 = 1.15 > the 1.00 limit
     assert result.type == "1"  # not pushed down
     assert result.near_limit == ("rajado",)
 
 
 def test_far_from_the_limit_has_no_warning() -> None:
-    result = grade(sample(rajado=0.5))
+    result = grade(sample(rajado=0.5), {"rajado": 0.25})
     assert result.type == "1"
     assert result.near_limit == ()
 
 
 def test_warning_uses_the_limit_of_the_reported_type() -> None:
-    result = grade(sample(broken_plus_quirera=6.8))  # Type 2 (limit 7.00), 6.8 + 0.5 > 7.00
+    result = grade(sample(broken_plus_quirera=6.8), {"broken_plus_quirera": 0.5})  # 7.3 > 7.00
     assert (result.type, result.near_limit) == ("2", ("broken_plus_quirera",))
 
 
 def test_manual_columns_never_warn() -> None:
-    assert grade(sample(damaged=0.50)).near_limit == ()  # at its limit, but the grader's number
+    result = grade(sample(damaged=0.50), {"damaged": 0.25})  # at its limit, but typed in
+    assert result.near_limit == ()
 
 
 def test_out_of_type_has_no_warning() -> None:

@@ -57,12 +57,13 @@ MANUAL = (
 )  # typed in by the grader
 
 # Measurement uncertainty (percentage points) of each measured column: how much the photo can
-# read too LOW (p95 under-measurement in the eval). Used only to warn, never to change the Type
-# (ADR 006). Provisional until the step 06 calibration set measures them.
+# read too LOW. Used only to warn, never to change the Type (ADR 006). Values = p95
+# under-measurement on 200 synthetic spread photos (seeds 2000-2199), rounded up to 0.05 (spec 06).
+# Synthetic only: recalibrate with real scans graded by the grader.
 UNCERTAINTY_PP = {
-    "broken_plus_quirera": 0.5,
-    "quirera": 0.1,
-    "rajado": 0.25,
+    "broken_plus_quirera": 0.05,
+    "quirera": 0.10,
+    "rajado": 0.05,
     "picado_manchado": 0.25,
 }
 
