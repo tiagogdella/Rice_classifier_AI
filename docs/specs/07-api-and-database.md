@@ -48,12 +48,22 @@ and stores every report in Postgres.
 
 ## Acceptance criteria
 
-- [ ] two scans → one report whose grain count ≈ the sum of both ground truths (± 8)
-- [ ] a scan with touching grains → 422 with its file name; nothing stored
-- [ ] a file that is not an image → 400 with its file name
-- [ ] without `manual` → Type INCOMPLETE, listing the missing columns; with it → a Type
-- [ ] the report is stored (fake repository in the tests; a real row in `reports` by hand)
-- [ ] `/docs` works: 2 spread scans → a report; 1 touching scan → 422
-- [ ] ruff clean, all tests pass
+- [x] two scans → one report whose grain count ≈ the sum of both ground truths (± 8)
+- [x] a scan with touching grains → 422 with its file name; nothing stored
+- [x] a file that is not an image → 400 with its file name
+- [x] without `manual` → Type INCOMPLETE, listing the missing columns; with it → a Type
+- [x] the report is stored (fake repository in the tests; a real row in `reports` by hand)
+- [x] tried by hand with `curl` (Swagger `/docs` shows a list of files as text boxes, so it
+      can't upload them): 2 spread scans → a report; 1 touching scan → 422
+- [x] ruff clean, all tests pass (114)
+
+## Results
+
+- By hand, 2 synthetic scans (259 + 260 grains, truth 520) → one report of 512 grains;
+  broken+quirera 8.61% → Type 3, no warning. Touching scan → 422 (11.8% clumps). 2 rows stored.
+- Real 300 dpi scan (`teste-airscan.png`, dark cloth) → **422, 92% clumps**: the grains touch in
+  chains, so whole regions become one blob. The dark background separates well; the spreading
+  does not. A 100 g sample is about 5000 grains, so 300-400 per scan means 13+ scans: decide the
+  protocol (bigger tray or a subsample, ask the grader) before the 600 dpi test.
 
 Out of scope: the grader confirming a report, reading dpi from the file (ADR 007), auth, deploy.
