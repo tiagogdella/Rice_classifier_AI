@@ -1,0 +1,16 @@
+# Local Postgres for development (spec 07). Start: docker compose up -d   Stop: docker compose down
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: rice
+      POSTGRES_DB: rice
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in api/.env}
+    ports:
+      - "127.0.0.1:55432:5432" # only this computer can connect
+    volumes:
+      - pgdata:/var/lib/postgresql/data # the data survives "docker compose down"
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro # runs on the FIRST start only
+
+volumes:
+  pgdata:

@@ -176,10 +176,15 @@ class Report:
     rescan: bool  # too many clumps: spread the grains and scan again
 
 
+def clump_share_pct(grains: list[Grain]) -> float:
+    """Share of the grain area that is in clumps (grains side by side), in %."""
+    all_px = sum(g.area_px for g in grains)
+    return 100 * sum(g.area_px for g in grains if g.clump) / all_px if all_px else 0.0
+
+
 def report(grains: list[Grain], manual: dict[str, float]) -> Report:
     """All the grains of one sample (all its scans) -> % by weight -> Type (area = weight)."""
     clean = [g for g in grains if not g.clump]
-    all_px = sum(g.area_px for g in grains)
     clean_px = sum(g.area_px for g in clean)
 
     def pct(rows: list[Grain]) -> float:
@@ -193,7 +198,7 @@ def report(grains: list[Grain], manual: dict[str, float]) -> Report:
             "rajado": pct([g for g in clean if g.defect == "rajado"]),
             "picado_manchado": pct([g for g in clean if g.defect == "picado_manchado"]),
         }
-    clump_pct = 100 * (all_px - clean_px) / all_px if all_px else 0.0
+    clump_pct = clump_share_pct(grains)
     return Report(
         n_grains=len(clean),
         measured=measured,
@@ -202,6 +207,43 @@ def report(grains: list[Grain], manual: dict[str, float]) -> Report:
         clump_pct=clump_pct,
         rescan=clump_pct > CLUMP_MAX_PCT,
     )
+
+
+@dataclass
+class ScanSummary:
+    n_grains: int
+    clump_pct: float
+
+
+class ClumpedScanError(Exception):
+    """One or more scans have too many grains side by side: they must be spread and rescanned."""
+
+    def __init__(self, clumped: dict[str, float]) -> None:
+        self.clumped = clumped  # scan name -> % of its area in clumps
+        names = ", ".join(f"{name} ({pct:.1f}%)" for name, pct in clumped.items())
+        super().__init__(f"too many grains side by side in {names}: spread them and scan again")
+
+
+def grade_scans(
+    scans: list[tuple[str, np.ndarray]], px_per_mm: float, manual: dict[str, float]
+) -> tuple[Report, list[ScanSummary]]:
+    """All the scans of one sample -> one report. The grains are joined, then graded once.
+
+    Raises ClumpedScanError naming every scan whose clumps exceed CLUMP_MAX_PCT.
+    """
+    grains: list[Grain] = []
+    summaries: list[ScanSummary] = []
+    clumped: dict[str, float] = {}
+    for name, img in scans:
+        scan_grains = classify(img, px_per_mm)
+        clump_pct = clump_share_pct(scan_grains)
+        if clump_pct > CLUMP_MAX_PCT:
+            clumped[name] = clump_pct
+        summaries.append(ScanSummary(len(scan_grains), clump_pct))
+        grains += scan_grains
+    if clumped:
+        raise ClumpedScanError(clumped)
+    return report(grains, manual), summaries
 
 
 DEFECT_BGR = {"none": (0, 255, 0), "rajado": (0, 0, 255), "picado_manchado": (255, 0, 0)}
