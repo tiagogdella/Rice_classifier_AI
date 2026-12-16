@@ -4,7 +4,17 @@ import cv2
 import numpy as np
 import pytest
 
-from classify import Grain, classify, draw_debug, mark_clumps, measure, report, segment
+from classify import (
+    ClumpedScanError,
+    Grain,
+    classify,
+    draw_debug,
+    grade_scans,
+    mark_clumps,
+    measure,
+    report,
+    segment,
+)
 from generate import build_sample
 from norm import INCOMPLETE, MANUAL
 
@@ -175,3 +185,23 @@ def test_debug_picture_shows_rajado_in_red() -> None:
     labels = segment(img, PX_PER_MM)
     out = draw_debug(img, labels, classify(img, PX_PER_MM))
     assert (out == (0, 0, 255)).all(axis=2).sum() > 100
+
+
+# --- Part 4: several scans of one sample -----------------------------------------------------
+def test_two_scans_make_one_report_with_all_grains() -> None:
+    a, truth_a = build_sample(seed=5001, touch_prob=0.01)
+    b, truth_b = build_sample(seed=5002, touch_prob=0.01)
+    result, scans = grade_scans([("a.png", a), ("b.png", b)], PX_PER_MM, NO_MANUAL_DEFECTS)
+    expected = len(truth_a["grains"]) + len(truth_b["grains"])
+    assert abs(result.n_grains - expected) <= 8
+    assert len(scans) == 2
+    assert sum(s.n_grains for s in scans) >= result.n_grains  # clumps are left out of the report
+
+
+def test_scan_with_touching_grains_is_refused_by_name() -> None:
+    good, _ = build_sample(seed=5001, touch_prob=0.01)
+    touching, _ = build_sample(seed=5003, touch_prob=0.15)
+    with pytest.raises(ClumpedScanError) as error:
+        grade_scans([("good.png", good), ("bad.png", touching)], PX_PER_MM, NO_MANUAL_DEFECTS)
+    assert list(error.value.clumped) == ["bad.png"]
+    assert "bad.png" in str(error.value)
